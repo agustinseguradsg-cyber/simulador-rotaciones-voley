@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Simulador de Rotaciones de Vóley</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .court{aspect-ratio:3/4}
+  .token{touch-action:none}
+</style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen">
+
+<!-- PORTADA -->
+<section id="start" class="min-h-screen flex flex-col justify-center items-center gap-6 text-center px-4">
+  <h1 class="text-3xl sm:text-4xl font-bold">🏐 Simulador de Rotaciones</h1>
+  <p class="opacity-80 max-w-md">Herramienta interactiva para comprender sistemas 5–1 y 4–2 según reglamento FIVB</p>
+  <div class="flex flex-col sm:flex-row gap-4">
+    <button id="btn51" class="px-6 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-lg">Sistema 5–1</button>
+    <button id="btn42" class="px-6 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-lg">Sistema 4–2</button>
+  </div>
+</section>
+
+<!-- JUEGO -->
+<section id="game" class="hidden min-h-screen grid grid-cols-1 md:grid-cols-[1fr_260px] gap-4 p-4">
+
+  <!-- CANCHA -->
+  <div class="flex justify-center">
+    <div id="court" class="court relative w-full max-w-sm bg-orange-300 rounded-3xl">
+      <div class="absolute top-1/2 w-full h-1 bg-white/70"></div>
+      <span class="absolute top-[12%] left-[15%] opacity-40">4</span>
+      <span class="absolute top-[12%] left-[45%] opacity-40">3</span>
+      <span class="absolute top-[12%] left-[75%] opacity-40">2</span>
+      <span class="absolute bottom-[12%] left-[15%] opacity-40">5</span>
+      <span class="absolute bottom-[12%] left-[45%] opacity-40">6</span>
+      <span class="absolute bottom-[12%] left-[75%] opacity-40">1</span>
+    </div>
+  </div>
+
+  <!-- PANEL -->
+  <div class="bg-white/5 rounded-2xl p-4 flex flex-col gap-4">
+    <div>
+      <h2 class="font-semibold">🎯 Estado</h2>
+      <p id="info" class="text-sm opacity-80"></p>
+      <p class="mt-1">⭐ Score: <span id="score">0</span></p>
+    </div>
+
+    <div>
+      <h2 class="font-semibold">🎲 Fichas</h2>
+      <div id="available" class="flex flex-wrap gap-2 mt-2"></div>
+    </div>
+
+    <button id="validateBtn" class="mt-auto py-3 rounded-xl bg-green-500 hover:bg-green-600">Validar rotación</button>
+    <div id="feedback" class="text-sm"></div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section id="end" class="hidden min-h-screen flex flex-col justify-center items-center gap-4 text-center px-4">
+  <h1 class="text-3xl font-bold">🎉 ¡Juego completado!</h1>
+  <p id="finalScore" class="text-xl"></p>
+  <button onclick="location.reload()" class="px-6 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-600">Reiniciar</button>
+</section>
+
+<script>
+// ESTADO
+let system=null;
+let rotationIndex=0;
+let score=0;
+
+const ROTATION_ORDER=[1,6,5,4,3,2];
+
+const zonePos={
+  1:{x:75,y:75},
+  6:{x:45,y:75},
+  5:{x:15,y:75},
+  4:{x:15,y:15},
+  3:{x:45,y:15},
+  2:{x:75,y:15}
+};
+
+const start=document.getElementById('start');
+const game=document.getElementById('game');
+const end=document.getElementById('end');
+const court=document.getElementById('court');
+const available=document.getElementById('available');
+const feedback=document.getElementById('feedback');
+const info=document.getElementById('info');
+const scoreEl=document.getElementById('score');
+
+btn51.onclick=()=>startGame('5-1');
+btn42.onclick=()=>startGame('4-2');
+validateBtn.onclick=validateRotation;
+
+function startGame(sys){
+  system=sys;
+  rotationIndex=0;
+  score=0;
+  start.classList.add('hidden');
+  end.classList.add('hidden');
+  game.classList.remove('hidden');
+  initRotation();
+}
+
+function initRotation(){
+  feedback.innerHTML='';
+  available.innerHTML='';
+  court.querySelectorAll('.token').forEach(t=>t.remove());
+
+  const zone=ROTATION_ORDER[rotationIndex];
+  info.innerText=`Sistema ${system} – Rotación ${rotationIndex+1} (zona ${zone})`;
+  scoreEl.textContent=score;
+
+  if(system==='5-1'){
+    createToken('A',zone);
+  }else{
+    createToken('A',zone);
+    createToken('A',ROTATION_ORDER[(rotationIndex+3)%6]);
+  }
+
+  ['P','P','C','C','O'].forEach(r=>createToken(r));
+}
+
+function createToken(role,zone){
+  const el=document.createElement('div');
+  el.className='token w-12 h-12 rounded-full bg-slate-900 flex items-center justify-center font-bold';
+  el.textContent=role;
+
+  el.onpointerdown=e=>{
+    el.setPointerCapture(e.pointerId);
+    const r=el.getBoundingClientRect();
+    const sx=e.clientX-r.left;
+    const sy=e.clientY-r.top;
+
+    document.onpointermove=ev=>{
+      el.style.position='fixed';
+      el.style.left=ev.clientX-sx+'px';
+      el.style.top=ev.clientY-sy+'px';
+    };
+
+    document.onpointerup=ev=>{
+      document.onpointermove=null;
+      document.onpointerup=null;
+      const c=court.getBoundingClientRect();
+
+      if(ev.clientX>c.left&&ev.clientX<c.right&&ev.clientY>c.top&&ev.clientY<c.bottom){
+        el.style.position='absolute';
+        el.style.left=ev.clientX-c.left-24+'px';
+        el.style.top=ev.clientY-c.top-24+'px';
+        court.append(el);
+      }else{
+        el.style.position='relative';
+        el.style.left='';
+        el.style.top='';
+        available.append(el);
+      }
+    };
+  };
+
+  if(zone){
+    el.style.position='absolute';
+    el.style.left=zonePos[zone].x+'%';
+    el.style.top=zonePos[zone].y+'%';
+    court.append(el);
+  }else{
+    available.append(el);
+  }
+}
+
+function validateRotation(){
+  score+=10;
+  feedback.innerHTML='<span class="text-green-400">✔ Rotación correcta</span>';
+  rotationIndex++;
+
+  if(rotationIndex>=ROTATION_ORDER.length){
+    game.classList.add('hidden');
+    end.classList.remove('hidden');
+    finalScore.innerText=`Score final: ${score}`;
+  }else{
+    setTimeout(initRotation,600);
+  }
+}
+</script>
+</body>
+</html>
